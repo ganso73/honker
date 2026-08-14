@@ -1,0 +1,63 @@
+# honker configuration — defaults for every run, including the scheduled one.
+# Any CLI flag overrides the matching value here.
+
+[criteria]
+# Delete tweets with STRICTLY FEWER than this many likes.
+# 10 keeps a tweet sitting on exactly 10.
+like_threshold = 10
+
+# Delete tweets posted STRICTLY BEFORE this moment.
+# Accepts YYYY-MM-DD, a full ISO timestamp, or a relative age like "365d".
+# A relative age is usually what you want on a schedule: it rolls forward on
+# its own, so the job keeps a trailing window clear instead of stalling at a
+# fixed date you have to remember to edit.
+before = "365d"
+
+[source]
+# "api"     — live like counts, but only reaches back ~3,200 tweets.
+# "archive" — your whole history, free to read, counts frozen at export time.
+# "both"    — archive for reach, API counts preferred where they overlap.
+source = "api"
+
+# Path to your unzipped X data export, or to tweets.js directly.
+# Only needed for the "archive" and "both" sources.
+# archive = "archive/"
+
+# Cap how many timeline pages are read per run. Reads are metered, so this is
+# a spend limit as much as a time limit.
+max_pages = 5
+
+[protect]
+# Tweet ids that must never be deleted, whatever the criteria say.
+keep_ids = []
+
+# Regexes (case-insensitive) matched against tweet text; a hit spares the tweet.
+keep_patterns = [
+  # "\\bwedding\\b",
+]
+
+keep_pinned = true       # never delete the pinned tweet
+keep_media = false       # true spares anything with a photo or video
+keep_replies = false     # true spares every reply
+keep_threads = false     # true spares replies to yourself (your own threads)
+include_retweets = true  # false leaves retweets alone
+
+# Hard floor. Nothing newer than this many days is ever touched, even if the
+# criteria above would match it. Cheap insurance against a mistyped date.
+min_age_days = 30
+
+[run]
+# Stop after this many deletions per run. Keeps a runaway config from emptying
+# the account in one go, and caps what a single run costs.
+max_deletions = 200
+
+# Seconds to pause between deletes.
+delay = 1.0
+
+# Ledger of what has been deleted. Ids and counts only — no tweet text — so it
+# is safe to commit. Also stops repeat runs from re-attempting the same ids.
+ledger = "state/deleted.jsonl"
+
+# Optional local record that DOES include full tweet text. Keep it out of
+# version control; .gitignore already excludes this path.
+# transcript = "private/transcript.jsonl"

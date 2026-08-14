@@ -1,0 +1,26 @@
+# Credentials
+.env
+*.env
+!.env.example
+
+# Your X data export — it contains your DMs and personal data. Never commit it.
+archive/
+tweets.js
+tweets.json
+twitter-*.zip
+x-*.zip
+
+# Local record of deleted tweet text. Committing this would republish the
+# very tweets you deleted.
+private/
+*transcript.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/

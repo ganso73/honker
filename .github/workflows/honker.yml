@@ -1,0 +1,125 @@
+name: honker
+
+on:
+  # Automatic run. Deletes only when the HONKER_ARMED repository variable is
+  # set to "true" — until then every scheduled run is a dry run, so a bad
+  # config shows up in the logs instead of in your timeline.
+  schedule:
+    - cron: "17 4 * * 0" # Sundays, 04:17 UTC
+
+  # Manual run. Defaults to a dry run; choose "delete" to actually delete.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dry run, or actually delete?"
+        type: choice
+        options: [dry-run, delete]
+        default: dry-run
+      like_threshold:
+        description: "Delete tweets with fewer than N likes (blank = honker.toml)"
+        type: string
+      before:
+        description: "Delete tweets before this date — YYYY-MM-DD or e.g. 365d (blank = honker.toml)"
+        type: string
+      max_deletions:
+        description: "Stop after N deletions (blank = honker.toml)"
+        type: string
+
+permissions:
+  contents: write # to commit the deletion ledger back to the repo
+
+# Two runs deleting at once would double-spend the API quota and race on the
+# ledger. Queue them instead, and never cancel a run mid-delete.
+concurrency:
+  group: honker
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install honker
+        run: pip install -e .
+
+      - name: Check credentials are present
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+        run: |
+          if [ -z "$X_API_KEY" ]; then
+            echo "::error::Missing X API secrets. Add X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_TOKEN_SECRET under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Build arguments
+        id: args
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          ARMED: ${{ vars.HONKER_ARMED }}
+          LIKE_THRESHOLD: ${{ inputs.like_threshold }}
+          BEFORE: ${{ inputs.before }}
+          MAX_DELETIONS: ${{ inputs.max_deletions }}
+        run: |
+          args=""
+
+          # A manual run deletes when explicitly asked. A scheduled run deletes
+          # only once the repo has been armed.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$MODE" = "delete" ]; then
+              args="$args --execute --yes"
+            fi
+          elif [ "$ARMED" = "true" ]; then
+            args="$args --execute --yes"
+          else
+            echo '::notice::HONKER_ARMED is not "true" — running as a dry run.'
+          fi
+
+          if [ -n "$LIKE_THRESHOLD" ]; then
+            args="$args --like-threshold $LIKE_THRESHOLD"
+          fi
+          if [ -n "$BEFORE" ]; then
+            args="$args --before $BEFORE"
+          fi
+          if [ -n "$MAX_DELETIONS" ]; then
+            args="$args --max-deletions $MAX_DELETIONS"
+          fi
+
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          echo "Running: honker purge $args"
+
+      - name: Run honker
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+        run: honker purge ${{ steps.args.outputs.args }} | tee run.log
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo '### honker run'
+            echo '```'
+            tail -n 40 run.log 2>/dev/null || echo 'no output captured'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the ledger
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state/)" ]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/
+            git commit -m "honker: record deleted tweets [skip ci]"
+            git push
+          else
+            echo "Ledger unchanged; nothing to commit."
+          fi
