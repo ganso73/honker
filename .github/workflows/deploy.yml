@@ -1,0 +1,35 @@
+name: deploy
+
+# Deploys the website to Cloudflare on pushes to main (and on demand).
+# Skips gracefully when the Cloudflare secrets aren't configured, so the
+# workflow never fails a push just because deployment isn't set up yet.
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for Cloudflare credentials
+        id: creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CF_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set — skipping deploy. Add it (and CLOUDFLARE_ACCOUNT_ID) under Settings → Secrets to enable push-to-deploy."
+          fi
+
+      - uses: cloudflare/wrangler-action@v3
+        if: steps.creds.outputs.present == 'true'
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web

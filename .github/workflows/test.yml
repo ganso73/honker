@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  cli:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -18,3 +18,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e . pytest
       - run: python -m pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test
+        working-directory: web

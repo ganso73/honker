@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>honker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪿</text></svg>">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <!-- ============================================================ login -->
+  <div id="login-view" hidden>
+    <form id="login-form" class="card login-card">
+      <div class="wordmark"><span class="goose">🪿</span> honker</div>
+      <p class="muted">Delete your old, unloved honks.</p>
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn primary">Sign in</button>
+      <p id="login-error" class="error" role="alert" hidden></p>
+    </form>
+  </div>
+
+  <!-- ============================================================== app -->
+  <div id="app-view" hidden>
+    <header>
+      <div class="wordmark"><span class="goose">🪿</span> honker</div>
+      <div class="header-right">
+        <span id="account-chip" class="chip" hidden></span>
+        <button id="logout" class="btn ghost">Sign out</button>
+      </div>
+    </header>
+
+    <div id="setup-banner" class="banner" hidden></div>
+
+    <main>
+      <!-- criteria -->
+      <section class="card">
+        <h2>Criteria</h2>
+        <p class="muted">A honk is deleted only if it matches <strong>both</strong>. Both edges are strict: a tweet with exactly the threshold's likes survives, and so does anything posted on the cutoff date itself.</p>
+        <div class="field-row">
+          <div class="field">
+            <label for="like-threshold">Fewer than … likes</label>
+            <input id="like-threshold" type="number" min="0" step="1" value="10">
+          </div>
+          <div class="field">
+            <label for="before-mode">Posted before</label>
+            <select id="before-mode">
+              <option value="relative">older than … days</option>
+              <option value="date">a fixed date (UTC)</option>
+            </select>
+          </div>
+          <div class="field" id="before-days-field">
+            <label for="before-days">Days</label>
+            <input id="before-days" type="number" min="1" step="1" value="365">
+          </div>
+          <div class="field" id="before-date-field" hidden>
+            <label for="before-date">Date</label>
+            <input id="before-date" type="date">
+          </div>
+        </div>
+        <p class="muted">“Older than … days” is the better choice for the weekly run — the window rolls forward on its own instead of freezing at a fixed date.</p>
+      </section>
+
+      <!-- protections -->
+      <section class="card">
+        <h2>Protections</h2>
+        <p class="muted">Any single protection is enough to spare a honk, whatever the criteria say.</p>
+        <div class="check-grid">
+          <label><input type="checkbox" id="keep-pinned" checked> Keep the pinned tweet</label>
+          <label><input type="checkbox" id="keep-media"> Keep photos &amp; video</label>
+          <label><input type="checkbox" id="keep-replies"> Keep all replies</label>
+          <label><input type="checkbox" id="keep-threads"> Keep your own threads</label>
+          <label><input type="checkbox" id="include-retweets" checked> Include retweets in the purge</label>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="min-age">Safety floor: never touch anything newer than … days</label>
+            <input id="min-age" type="number" min="0" step="1" value="30">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field grow">
+            <label for="keep-ids">Tweet ids to always keep (one per line)</label>
+            <textarea id="keep-ids" rows="2" spellcheck="false" placeholder="1234567890123456789"></textarea>
+          </div>
+          <div class="field grow">
+            <label for="keep-patterns">Text patterns to always keep (regex, one per line)</label>
+            <textarea id="keep-patterns" rows="2" spellcheck="false" placeholder="\bwedding\b"></textarea>
+          </div>
+        </div>
+        <button id="save-config" class="btn">Save settings</button>
+        <span id="save-note" class="muted" hidden>Saved.</span>
+      </section>
+
+      <!-- source / preview -->
+      <section class="card">
+        <h2>Preview a purge</h2>
+        <p class="muted">Previews delete nothing — they show exactly what a purge would take.</p>
+        <div class="source-row">
+          <div class="source-option">
+            <h3>Recent timeline</h3>
+            <p class="muted">Reads up to <span id="pages-note">3</span>×100 recent tweets from the X API with live like counts. API reads are metered — this costs a little each time.</p>
+            <button id="preview-api" class="btn primary">Preview from timeline</button>
+          </div>
+          <div class="source-option">
+            <h3>Full archive</h3>
+            <p class="muted">The API only reaches your most recent ~3,200 tweets. For everything older, load <code>data/tweets.js</code> from your X data export — it's parsed <strong>in your browser</strong>; the file never leaves your machine.</p>
+            <input id="archive-files" type="file" accept=".js,.json" multiple hidden>
+            <button id="pick-archive" class="btn">Choose archive file…</button>
+            <span id="archive-note" class="muted"></span>
+            <button id="preview-archive" class="btn primary" hidden>Preview from archive</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- plan / delete -->
+      <section class="card" id="plan-card" hidden>
+        <h2>The plan</h2>
+        <p id="plan-summary"></p>
+        <p id="plan-offline" class="muted" hidden></p>
+        <div id="kept-reasons"></div>
+        <div class="table-wrap">
+          <table id="doomed-table" hidden>
+            <thead><tr><th>Date</th><th>Likes</th><th>Text</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="doomed-more" class="muted" hidden></p>
+
+        <div id="delete-controls" hidden>
+          <hr>
+          <div class="field-row">
+            <div class="field">
+              <label for="delete-limit">Delete at most (blank = all matched)</label>
+              <input id="delete-limit" type="number" min="1" step="1" placeholder="all">
+            </div>
+            <div class="field">
+              <label for="confirm-input">Type <strong>HONK</strong> to confirm permanent deletion</label>
+              <input id="confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="HONK">
+            </div>
+          </div>
+          <button id="delete-btn" class="btn danger" disabled>Delete these tweets</button>
+          <div id="delete-progress" hidden>
+            <div class="progress"><div id="progress-bar"></div></div>
+            <p id="progress-note" class="muted"></p>
+          </div>
+          <p id="delete-result" hidden></p>
+        </div>
+      </section>
+
+      <!-- automation -->
+      <section class="card">
+        <h2>Automatic runs</h2>
+        <p class="muted">Runs <span id="cron-schedule">Sundays at 04:17 UTC</span> against your recent timeline, using the criteria and protections above. It starts <strong>off</strong>; try dry-run first and read the log below before arming it.</p>
+        <div class="radio-row">
+          <label><input type="radio" name="auto-mode" value="off" checked> Off</label>
+          <label><input type="radio" name="auto-mode" value="dry-run"> Dry run — log what it <em>would</em> delete</label>
+          <label><input type="radio" name="auto-mode" value="delete"> Armed — actually delete</label>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="max-pages">Timeline pages read per run (×100 tweets, metered)</label>
+            <input id="max-pages" type="number" min="1" max="10" step="1" value="3">
+          </div>
+          <div class="field">
+            <label for="max-deletions">Deletions per run, at most</label>
+            <input id="max-deletions" type="number" min="1" max="500" step="1" value="25">
+          </div>
+        </div>
+        <button id="save-auto" class="btn">Save automation settings</button>
+        <span id="auto-note" class="muted" hidden>Saved.</span>
+      </section>
+
+      <!-- history -->
+      <section class="card">
+        <h2>History</h2>
+        <p class="muted"><span id="ledger-count">0</span> honks deleted so far. The ledger keeps runs from re-attempting the same tweets — and holds the only remaining record of each one. <a href="/api/ledger.jsonl" download>Download the full ledger</a>.</p>
+        <div class="table-wrap">
+          <table id="runs-table" hidden>
+            <thead><tr><th>When</th><th>Trigger</th><th>Mode</th><th>Result</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="runs-empty" class="muted">No runs yet.</p>
+      </section>
+    </main>
+
+    <footer class="muted">honker — dry run by default, strict on every edge, honks before it bites.</footer>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

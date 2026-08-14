@@ -1,0 +1,14 @@
+{
+  "name": "honker-web",
+  "private": true,
+  "type": "module",
+  "description": "honker's Cloudflare Worker: UI + API for purging old, unloved tweets.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

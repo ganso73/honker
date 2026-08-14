@@ -1,0 +1,32 @@
+# honker's Cloudflare Worker.
+#
+# One-time setup (see README for the full walkthrough):
+#   1. npx wrangler kv namespace create STATE
+#      → paste the id it prints over REPLACE_WITH_YOUR_KV_NAMESPACE_ID below
+#   2. npx wrangler secret put ADMIN_PASSWORD
+#   3. npx wrangler secret put X_API_KEY            (and the other three)
+#   4. npx wrangler deploy
+
+name = "honker"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "public"
+
+# Config, deletion ledger, and run history live here.
+[[kv_namespaces]]
+binding = "STATE"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# The automatic run. It fires on this schedule but deletes nothing until the
+# UI's automation mode is set to "Armed" — out of the box it's off entirely.
+# If you change this, update CRON_LABEL to match so the UI tells the truth.
+[triggers]
+crons = ["17 4 * * 0"]
+
+[vars]
+CRON_LABEL = "Sundays at 04:17 UTC"
+
+[observability]
+enabled = true
